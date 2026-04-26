@@ -1,0 +1,59 @@
+flowchart TB
+    subgraph SRC["External Data Sources"]
+        HF["HuggingFace\nFronkonGames/steam-games-dataset\nParquet  ·  ~124,000 games"]
+        KG["Kaggle\nandrewmvd/steam-reviews\nCSV  ·  2.16 GB  ·  ~43M reviews"]
+        SAPI["Steam Web API\nISteamNews / GetNewsForApp\nREST JSON  ·  Incremental / Daily"]
+    end
+
+    subgraph BRONZE["BRONZE LAYER — Raw Data"]
+        B1["steam_metadata.parquet\nappID · name · price · positive · negative\nmetacritic_score · genres · developers · publishers\nwindows · mac · linux · peak_ccu · playtime"]
+        B2["steam_api_data.json\nnews summary per game\nappid · news_count · loaded_at"]
+        subgraph MONGO["MongoDB  ·  steam_project"]
+            B3["Collection: bronze_steam_news\ngid · appid · title · url · author\ncontents · date · ingested_at"]
+            B4["Collection: ingestion_watermark\nappid · last_news_date · last_run_at\ntotal_items_ingested · total_runs"]
+        end
+    end
+
+    subgraph SILVER["SILVER LAYER — Cleaned & Normalized"]
+        PIG["Apache Pig\nMapReduce Job\nFilters nulls · Normalizes sentiment labels"]
+        S1["steam_reviews_clean_v3 / part-r-*\nTab-separated part files\napp_id · app_name · review_text\nsentiment · review_votes"]
+    end
+
+    subgraph GOLD["GOLD LAYER — Star Schema  (DuckDB)"]
+        direction LR
+        DIM1["dim_game"]
+        DIM2["dim_genre"]
+        DIM3["dim_developer"]
+        DIM4["dim_date"]
+        FACT["fact_game_performance"]
+        DIM1 --> FACT
+        DIM2 -.-> FACT
+        DIM3 -.-> FACT
+        DIM4 --> FACT
+    end
+
+    subgraph ORCH["Orchestration — Apache Airflow  (Docker Compose · localhost:8090)"]
+        DAG1["steam_full_pipeline  @daily\nstart → ingest → check_gold\n→ quality_check → summary → end"]
+        DAG2["steam_pipeline_health_check  @daily\nstart → check_gold → quality_check\n→ summary → end"]
+    end
+
+    subgraph PRODUCT["Data Product"]
+        SUP["Apache Superset\nSteam Game Analytics Dashboard\nduckdb-engine SQLAlchemy driver"]
+    end
+
+    HF          -->|"download_metadata.py  (one-time)"| B1
+    KG          -->|"manual download"| PIG
+    SAPI        -->|"ingest_api_local.py"| B2
+    SAPI        -->|"ingest_api_local_incremental.py\nwatermark · upsert by gid"| B3
+    B3          --- B4
+
+    PIG         --> S1
+
+    B1          -->|"gold_layer.py"| GOLD
+    B2          -->|"gold_layer.py"| GOLD
+    S1          -->|"gold_layer.py"| GOLD
+
+    DAG1        -->|"orchestrates full pipeline"| GOLD
+    DAG2        -->|"validates Gold layer only"| GOLD
+
+    GOLD        -->|"duckdb-engine"| SUP

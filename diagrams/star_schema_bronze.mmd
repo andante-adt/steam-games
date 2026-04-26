@@ -1,0 +1,61 @@
+erDiagram
+
+    %% ── Source 1: HuggingFace Parquet ──────────────────────────────────────────
+    STEAM_METADATA_PARQUET {
+        string  appID               PK  "Unique game identifier"
+        string  name                    "Game title"
+        string  release_date            "Release date (string)"
+        string  estimated_owners        "Ownership range e.g. 100000-200000"
+        int64   peak_ccu                "Peak concurrent users"
+        float64 price                   "Price in USD"
+        int64   required_age            "Minimum age"
+        int64   metacritic_score        "Metacritic score (0 if N/A)"
+        int64   user_score              "Steam user score"
+        int64   positive                "Positive review count"
+        int64   negative                "Negative review count"
+        int64   average_playtime_forever "Avg playtime (minutes)"
+        int64   median_playtime_forever  "Median playtime (minutes)"
+        list    developers              "List of developer names"
+        list    publishers              "List of publisher names"
+        list    genres                  "List of genre tags"
+        list    categories              "List of feature categories"
+        bool    windows                 "Supports Windows"
+        bool    mac                     "Supports macOS"
+        bool    linux                   "Supports Linux"
+    }
+
+    %% ── Source 2: Steam Web API JSON (non-incremental summary) ─────────────────
+    STEAM_API_DATA_JSON {
+        string  appid               PK  "Game identifier"
+        int     news_count              "Number of news items fetched"
+        string  loaded_at               "ISO timestamp of fetch"
+        list    news_items              "Raw news article objects"
+    }
+
+    %% ── Source 3a: MongoDB - bronze_steam_news (incremental) ───────────────────
+    BRONZE_STEAM_NEWS {
+        string  gid                 PK  "Unique Steam news article ID"
+        int     appid               FK  "Links to game (appID)"
+        string  title                   "Article title"
+        string  url                     "Link to full article"
+        string  author                  "Author name"
+        string  contents                "Content snippet"
+        string  feedlabel               "Feed label"
+        string  feedname                "Feed source name"
+        int     date                    "Unix timestamp of publication"
+        string  ingested_at             "ISO timestamp of ingestion"
+        string  source                  "steam_web_api"
+    }
+
+    %% ── Source 3b: MongoDB - ingestion_watermark ────────────────────────────────
+    INGESTION_WATERMARK {
+        string  appid               PK  "Game identifier (unique index)"
+        int     last_news_date          "Unix timestamp of latest fetched article"
+        string  last_run_at             "ISO timestamp of last pipeline run"
+        int     total_items_ingested    "Cumulative ingested article count"
+        int     total_runs              "Number of pipeline runs for this game"
+    }
+
+    BRONZE_STEAM_NEWS ||--|| INGESTION_WATERMARK : "appid (watermark per game)"
+    STEAM_METADATA_PARQUET ||--o{ BRONZE_STEAM_NEWS : "appID → appid"
+    STEAM_METADATA_PARQUET ||--o{ STEAM_API_DATA_JSON : "appID → appid"

@@ -1,0 +1,27 @@
+flowchart TB
+
+    subgraph INPUT["Bronze Layer Input"]
+        RAW["Kaggle Steam Reviews CSV\n2.16 GB  ·  ~43 million rows\nFields: app_id, app_name, review_text,\nreview_score (1 or -1), review_votes"]
+    end
+
+    subgraph PIG["Apache Pig  —  MapReduce Processing"]
+        direction TB
+        LOAD["LOAD raw CSV\nwith declared schema"]
+        FILTER["FILTER\nRemove null app_id\nRemove null review_text\nRemove low-quality records"]
+        TRANSFORM["FOREACH GENERATE\nreview_score == 1\n  → sentiment = 'recommended'\nreview_score == -1\n  → sentiment = 'not_recommended'"]
+        STORE["STORE to output directory\nusing PigStorage('\\t')"]
+
+        LOAD --> FILTER --> TRANSFORM --> STORE
+    end
+
+    subgraph OUTPUT["Silver Layer Output"]
+        PART["steam_reviews_clean_v3 / part-r-*\nTab-separated part files\nDistributed across multiple part files"]
+        SCHEMA["Schema per row:\napp_id       int\napp_name     string\nreview_text  string\nsentiment    string\nreview_votes int"]
+        PART --- SCHEMA
+    end
+
+    subgraph CONSUMED_BY["Consumed by Gold Layer"]
+        GLOB["gold_layer.py\nglob('steam_reviews_clean_v3/part-r-*')\npd.read_csv(sep='\\t', header=None)\ndf_reviews['app_id'] = df_reviews['app_id'].astype(str)\ncon.register('reviews', df_reviews)"]
+    end
+
+    INPUT --> PIG --> OUTPUT --> CONSUMED_BY

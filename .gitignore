@@ -1,0 +1,30 @@
+# Large data files
+steam_metadata.parquet
+steam_gold.duckdb
+steam_api_data.json
+
+# Silver layer output
+steam_reviews_clean_v3/
+
+# Airflow logs
+logs/
+
+# Local Python packages (wheel files)
+pymongo_pkg/
+pymongo_pkg_linux/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Claude context file
+CLAUDE.md
+
+phase_1.txt
+phase_2_report.md
+Presentation/

@@ -1,0 +1,60 @@
+erDiagram
+
+    %% ── Dimension Tables ────────────────────────────────────────────────────────
+
+    dim_game {
+        int     game_SK         PK  "Surrogate key  (ROW_NUMBER)"
+        varchar appID_BK            "Business key  (Steam appID)"
+        varchar name                "Game title"
+        varchar release_date        "Release date"
+        double  price               "Price in USD"
+        int     required_age        "Minimum age requirement"
+        boolean windows             "Supports Windows"
+        boolean mac                 "Supports macOS"
+        boolean linux               "Supports Linux"
+    }
+
+    dim_genre {
+        int     genre_SK        PK  "Surrogate key  (ROW_NUMBER)"
+        varchar genre_id            "Genre identifier string"
+        varchar genre_name          "Genre name  e.g. Action, RPG"
+    }
+
+    dim_developer {
+        int     developer_SK    PK  "Surrogate key  (ROW_NUMBER)"
+        varchar developer_name      "Developer studio name"
+        varchar publisher_name      "Publisher company name"
+    }
+
+    dim_date {
+        int     date_SK         PK  "Surrogate key  (ROW_NUMBER)"
+        date    date                "Full collection date"
+        int     year                "Year"
+        int     month               "Month  1–12"
+        int     quarter             "Quarter  1–4"
+        int     day_of_week         "Day of week  1–7"
+    }
+
+    %% ── Fact Table ──────────────────────────────────────────────────────────────
+
+    fact_game_performance {
+        int     fact_id         PK  "Surrogate key  (ROW_NUMBER)"
+        int     game_SK         FK  "→ dim_game.game_SK"
+        int     date_SK         FK  "→ dim_date.date_SK"
+        int     positive            "Positive review count"
+        int     negative            "Negative review count"
+        varchar estimated_owners    "Ownership range e.g. 100000-200000"
+        int     peak_ccu            "Peak concurrent users"
+        double  price               "Game price in USD"
+        int     average_playtime    "Avg playtime in minutes"
+        int     news_count          "Steam API news articles (0 if none)"
+        int     metacritic_score    "Metacritic score  0 if unavailable"
+        date    collected_date      "Date this record was collected"
+    }
+
+    %% ── Relationships ───────────────────────────────────────────────────────────
+
+    dim_game        ||--o{ fact_game_performance : "game_SK"
+    dim_date        ||--o{ fact_game_performance : "date_SK"
+    dim_genre       }o--o{ fact_game_performance : "via genre tags on dim_game"
+    dim_developer   }o--o{ fact_game_performance : "via developers on dim_game"
